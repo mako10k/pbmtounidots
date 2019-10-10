@@ -4,4 +4,3 @@ pbmtounidots_SOURCES = pbmtounidots.c
 
 CFLAGS = -Wall -O3
 
-LDADD = -lnetpbm
