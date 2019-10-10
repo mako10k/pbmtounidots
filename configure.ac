@@ -19,14 +19,15 @@ AC_PROG_RANLIB
 AC_PROG_LIBTOOL
 
 # Checks for libraries.
-AC_CHECK_LIB([netpbm], [pm_openr])
+AC_CHECK_LIB([netpbm], [pm_proginit])
 
 # Checks for header files.
-AC_CHECK_HEADERS([stdlib.h])
+AC_CHECK_HEADERS([locale.h stdlib.h])
 
 # Checks for typedefs, structures, and compiler characteristics.
 
 # Checks for library functions.
+AC_CHECK_FUNCS([setlocale])
 
 AC_CONFIG_FILES([Makefile
                  src/Makefile])
