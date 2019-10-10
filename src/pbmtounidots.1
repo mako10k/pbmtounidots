@@ -1,0 +1,36 @@
+.TH pbmtounidots 1 "10 October 2019"
+.IX pbmtounidots
+
+.SH NAME
+pbmtounidots - render bitmap using Unicode Braille Patterns
+
+.SH SYNOPSIS
+.B pbmtounidots
+.RI [ pbmfile ]
+
+.SH DESCRIPTION
+.PP
+This command converts the image from pbm into text using Unicode Braille Patterns.
+If
+.I pbmfile
+is omitted or '-', it reads from standard input.
+
+.SH EXAMPLES
+.PP
+The example follow will show
+.I sometext
+using braille patterns on the terminal.
+.nf
+
+  $ pbmtext sometext | pbmcrop | pbmtounidots -
+
+.fi
+
+.SH SEE ALSO
+.BR pbmtext (1),
+.BR pbmcrop (1),
+.BR netpbm (1),
+.BR pbm (1)
+
+.SH AUTHOR
+Makoto Katsumata
