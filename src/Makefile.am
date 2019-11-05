@@ -1,4 +1,4 @@
-bin_PROGRAMS = pbmtounidots
+bin_PROGRAMS = pbmtounidots ppmtoterm24bitscolor
 
 pbmtounidots_SOURCES = pbmtounidots.c
 
