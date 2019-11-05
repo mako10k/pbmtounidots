@@ -21,6 +21,8 @@ main (int argc, char *argv[])
   unsigned char bits[4][pbm_packed_bytes (cols)];
   for (int row = 0; row < rows; row += 4)
     {
+      if (row > 0)
+	putchar (0x0a);
       for (int i = 0; i < 4 && row + i < rows; i++)
 	pbm_readpbmrow_packed (fp, bits[i], cols, format);
 
@@ -32,15 +34,13 @@ main (int argc, char *argv[])
 	    {
 	      int r = i & 3;
 	      int c = col + (i >> 2);
-	      if (r < rows && c < cols)
-		val +=
-		  (! !(bits[r][c >> 3] & (128 >> (c & 7)))) << weights[i];
+	      if (row + r < rows && c < cols)
+		val += (!!(bits[r][c >> 3] & (128 >> (c & 7)))) << weights[i];
 	    }
 	  putchar (0xe2);
 	  putchar (0xa0 + (val >> 6));
 	  putchar (0x80 + (val & 63));
 	}
-      putchar (0x0a);
     }
   pm_close (fp);
   exit (EXIT_SUCCESS);
