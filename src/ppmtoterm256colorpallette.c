@@ -50,6 +50,7 @@ main (int argc, char *argv[])
   ppm_readppminit (fp, &cols, &rows, &maxval, &format);
   pixel *pixelrow = ppm_allocrow (cols);
   char dither[cols][2][3];
+  int pc = 0;
   for (int row = 0; row < rows; row++)
     {
       ppm_readppmrow (fp, pixelrow, cols, maxval, format);
@@ -59,33 +60,46 @@ main (int argc, char *argv[])
       for (int col = 0; col < cols; col++)
 	{
 	  // Pixel Color
-	  short r = PPM_GETR (pixelrow[col]);
-	  short g = PPM_GETG (pixelrow[col]);
-	  short b = PPM_GETB (pixelrow[col]);
+	  int r = PPM_GETR (pixelrow[col]);
+	  int g = PPM_GETG (pixelrow[col]);
+	  int b = PPM_GETB (pixelrow[col]);
 	  // Add Dithering Diffusion Error
 	  r += dither[col][row & 1][0];
 	  g += dither[col][row & 1][1];
 	  b += dither[col][row & 1][2];
 	  // find color
-	  int c = -1;
-	  long d = 3 * maxval * maxval + 1;
+	  unsigned int d = -1;
+	  int c = 0;
+	  int qr = 0, qg = 0, qb = 0;
 	  for (int cc = 0; cc < colors; cc++)
 	    {
-	      long rr = r - PPM_GETR (pixelrowmap[cc]);
-	      long gg = g - PPM_GETG (pixelrowmap[cc]);
-	      long bb = b - PPM_GETB (pixelrowmap[cc]);
-	      long dd = rr * rr + gg * gg + bb * bb;
+	      pixel pixelmap = pixelrowmap[cc];
+	      int qrr = PPM_GETR (pixelmap);
+	      int qgg = PPM_GETG (pixelmap);
+	      int qbb = PPM_GETB (pixelmap);
+	      int rr = r - qrr;
+	      int gg = g - qgg;
+	      int bb = b - qbb;
+	      int dd = rr * rr + gg * gg + bb * bb;
 	      if (dd < d)
 		{
 		  d = dd;
 		  c = cc;
+		  qr = qrr;
+		  qg = qgg;
+		  qb = qbb;
 		}
+	      if (d == 0)
+		break;
 	    }
-	  printf ("\e[48;5;%dm ", c + 16);
+	  if (pc != c)
+	    printf ("\e[48;5;%dm", c + 16);
+	  putchar (' ');
+	  pc = c;
 	  // Calculate Quantized Error
-	  r -= PPM_GETR (pixelrowmap[c]);
-	  g -= PPM_GETG (pixelrowmap[c]);
-	  b -= PPM_GETB (pixelrowmap[c]);
+	  r -= qr;
+	  g -= qg;
+	  b -= qb;
 	  // Diffuse Quantized Error
 	  if (row < rows - 1)
 	    {
@@ -129,8 +143,8 @@ main (int argc, char *argv[])
 	      dither[col + 1][row & 1][2] = b;
 	    }
 	}
-      printf ("\e[49m");
       if (row < rows - 1)
 	printf ("\n");
+      printf ("\e[49m");
     }
 }
