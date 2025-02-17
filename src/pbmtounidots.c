@@ -4,19 +4,19 @@
 #include <locale.h>
 
 int
-main (int argc, char *argv[])
+main (int argc, const char **argv)
 {
   setlocale (LC_ALL, "");
   pm_proginit (&argc, argv);
   int cols, rows, format;
   if (argc > 2)
     pm_usage ("[options] [pbmfile]");
-  char *filename = argv[1];
+  const char *filename = argv[1];
   if (filename == NULL)
     filename = "/dev/stdin";
   FILE *fp = pm_openr (filename);
   if (fp == NULL)
-    pm_perror (filename);
+    pm_error (filename);
   pbm_readpbminit (fp, &cols, &rows, &format);
   unsigned char bits[4][pbm_packed_bytes (cols)];
   for (int row = 0; row < rows; row += 4)

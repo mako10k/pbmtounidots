@@ -6,20 +6,14 @@ AC_INIT([pbmtounidots], [0.1.0], [mako10k@mk10.org])
 AC_CONFIG_SRCDIR([src/pbmtounidots.c])
 AC_CONFIG_HEADERS([config.h])
 AM_INIT_AUTOMAKE([foreign])
+LT_INIT
+AC_CONFIG_MACRO_DIRS([m4])
 
 # Checks for programs.
-AC_PROG_CXX
-AC_PROG_AWK
 AC_PROG_CC
-AC_PROG_CPP
-AC_PROG_INSTALL
-AC_PROG_LN_S
-AC_PROG_MAKE_SET
-AC_PROG_RANLIB
-AC_PROG_LIBTOOL
 
 # Checks for libraries.
-AC_CHECK_LIB([netpbm], [pm_proginit])
+PKG_CHECK_MODULES([NETPBM], [netpbm])
 
 # Checks for header files.
 AC_CHECK_HEADERS([locale.h stdlib.h])
