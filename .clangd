@@ -1,0 +1,7 @@
+CompileFlags:
+  Add:
+    - -I/usr/include/netpbm
+    - -Wall
+    - -Wextra
+    - -Werror
+    - -Wno-unused-parameter

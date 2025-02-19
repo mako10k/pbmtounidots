@@ -8,13 +8,11 @@ rows=$((rows * 4 - 1))
 
 exec 2>/dev/null
 
-curl -s https://cam.fujigoko.tv/livecam3/cam1_611.jpg \
+curl -s http://webcam.wni.co.jp/NME23164/00.jpg \
  | jpegtopnm \
  | pamscale -xysize $cols $rows \
  | ppmtopgm \
  | pgmedge \
- | pgmnorm \
  | pnminvert \
- | pamditherbw -fs \
- | pgmtopbm \
+ | pamditherbw \
  | pbmtounidots -
