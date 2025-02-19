@@ -11,8 +11,6 @@ exec 2>/dev/null
 curl -s http://webcam.wni.co.jp/NME23164/00.jpg \
  | jpegtopnm \
  | pamscale -xysize $cols $rows \
- | ppmtopgm \
- | pgmedge \
- | pnminvert \
  | pamditherbw \
+ | paminvert \
  | pbmtounidots -
