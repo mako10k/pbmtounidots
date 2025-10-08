@@ -2,27 +2,36 @@
 .IX pbmtounidots
 
 .SH NAME
-pbmtounidots - render bitmap using Unicode Braille Patterns
+pbmtounidots - render bitmap, grayscale, or color images using Unicode Braille Patterns
 
 .SH SYNOPSIS
 .B pbmtounidots
-.RI [ pbmfile ]
+.RI [ imagefile ]
 
 .SH DESCRIPTION
 .PP
-This command converts the image from pbm into text using Unicode Braille Patterns.
+This command converts PBM (bitmap), PGM (grayscale), or PPM (color) images into text using Unicode Braille Patterns.
+PPM and PGM images are converted to grayscale and then processed using Floyd-Steinberg dithering for optimal Braille representation.
 If
-.I pbmfile
+.I imagefile
 is omitted or '-', it reads from standard input.
 
 .SH EXAMPLES
 .PP
-The example follow will show
-.I sometext
-using braille patterns on the terminal.
+The following examples demonstrate usage with different image formats:
 .nf
 
+  # Convert text to Braille patterns
   $ pbmtext sometext | pbmcrop | pbmtounidots -
+
+  # Convert a grayscale image
+  $ pbmtounidots image.pgm
+
+  # Convert a color photograph with dithering
+  $ pbmtounidots photo.ppm
+
+  # Process from JPEG via conversion pipeline
+  $ djpeg photo.jpg | pbmtounidots -
 
 .fi
 
