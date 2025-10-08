@@ -26,3 +26,25 @@ Makefile.in
 /ltmain.sh
 /missing
 /stamp-h1
+
+# Libtool generated files
+*.lo
+*.la
+
+# Test images and outputs
+sample_converted.ppm
+small_palette.ppm
+refactored_output.txt
+*_output.txt
+
+# Backup files
+*_backup.*
+*_original_backup.*
+
+# IDE and editor files
+.vscode/
+.idea/
+*.sublime-*
+*.swp
+*.swo
+.DS_Store

@@ -3,252 +3,137 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
-static void black_and_white_to_unidots(tuple **tuplerows, int rows, int cols,
-                                       sample maxval, int bytes_per_sample,
-                                       double threshold, int inverse) {
-  for (int row = 0; row < rows; row += 4) {
-    if (row > 0)
-      putchar('\n');
-    for (int col = 0; col < cols; col += 2) {
-      int b00 = 0;
-      int b01 = 0;
-      int b10 = 0;
-      int b11 = 0;
-      int b20 = 0;
-      int b21 = 0;
-      int b30 = 0;
-      int b31 = 0;
-      b00 =
-          tuplerows[row][col][0] >= maxval * threshold ? 1 - inverse : inverse;
-      if (col + 1 < cols) {
-        b01 = tuplerows[row][col + 1][0] >= maxval * threshold ? 1 - inverse
-                                                               : inverse;
-      }
-      if (row + 1 < rows) {
-        b10 = tuplerows[row + 1][col][0] >= maxval * threshold ? 1 - inverse
-                                                               : inverse;
-        if (col + 1 < cols) {
-          b11 = tuplerows[row + 1][col + 1][0] >= maxval * threshold
-                    ? 1 - inverse
-                    : inverse;
-        }
-      }
-      if (row + 2 < rows) {
-        b20 = tuplerows[row + 2][col][0] >= maxval * threshold ? 1 - inverse
-                                                               : inverse;
-        if (col + 1 < cols) {
-          b21 = tuplerows[row + 2][col + 1][0] >= maxval * threshold
-                    ? 1 - inverse
-                    : inverse;
-        }
-      }
-      if (row + 3 < rows) {
-        b30 = tuplerows[row + 3][col][0] >= maxval * threshold ? 1 - inverse
-                                                               : inverse;
-        if (col + 1 < cols) {
-          b31 = tuplerows[row + 3][col + 1][0] >= maxval * threshold
-                    ? 1 - inverse
-                    : inverse;
-        }
-      }
-      int offset = b00 + (b10 << 1) + (b20 << 2) + (b01 << 3) + (b11 << 4) +
-                   (b21 << 5) + (b30 << 6) + (b31 << 7);
-      int codepoint = 0x2800 + offset;
+#include "common.h"
+#include "utils.h"
+#include "pixel_processing.h"
+#include "dithering.h"
+#include "output.h"
 
-      putchar(0xe0 | (codepoint >> 12));
-      putchar(0x80 | ((codepoint >> 6) & 0x3f));
-      putchar(0x80 | (codepoint & 0x3f));
-    }
-  }
-}
+/* Processing pipeline functions */
+static void process_pbm_image(ImageContext *ctx, ProcessingConfig *config);
+static void process_pgm_image(ImageContext *ctx, ProcessingConfig *config);
+static void process_ppm_image(ImageContext *ctx, ProcessingConfig *config);
 
-static void gray_to_unidots_by_floyd(tuple **tuplerows, int rows, int cols,
-                                     sample maxval, int bytes_per_sample,
-                                     double threshold, int inverse) {
-  for (int row = 0; row < rows; row++) {
-    for (int col = 0; col < cols; col++) {
-      long gray = tuplerows[row][col][0];
-      long err = gray;
-      if (gray < maxval * threshold) {
-        gray = 0;
-      } else {
-        gray = maxval;
-        err -= maxval;
-      }
-      long err_r = err * 7 / 16;
-      long err_dl = err * 3 / 16;
-      long err_d = err * 5 / 16;
-      long err_dr = err - err_r - err_dl - err_d;
-      if (col + 1 < cols) {
-        tuplerows[row][col + 1][0] += err_r;
-      }
-      if (row + 1 < rows) {
-        if (col > 0) {
-          tuplerows[row + 1][col - 1][0] += err_dl;
-        }
-        tuplerows[row + 1][col][0] += err_d;
-        if (col + 1 < cols) {
-          tuplerows[row + 1][col + 1][0] += err_dr;
-        }
-      }
-      tuplerows[row][col][0] = gray;
-    }
-  }
-  black_and_white_to_unidots(tuplerows, rows, cols, maxval, bytes_per_sample,
-                             threshold, inverse);
-}
-
-static void gray_to_unidots_by_edge_detect(tuple **tuplerows, int rows,
-                                           int cols, sample maxval,
-                                           int bytes_per_sample,
-                                           double threshold, int inverse) {
-  struct pam pam2 = {
-      .width = cols,
-      .height = rows,
-      .depth = 1,
-      .maxval = maxval,
-      .tuple_type = PAM_PGM_TUPLETYPE,
-      .file = stdout,
-      .bytes_per_sample = bytes_per_sample,
-  };
-  tuple **tuplerows2 = pnm_allocpamarray(&pam2);
-  double route_half = 0.7071067811865475;
-  for (int row = 0; row < rows; row++) {
-    for (int col = 0; col < cols; col++) {
-      double nsamples = 0;
-      double acc = 0;
-      if (row > 0 && col > 0) {
-        acc += tuplerows[row - 1][col - 1][0] * route_half;
-        nsamples += 0.707;
-      }
-      if (row > 0) {
-        acc += tuplerows[row - 1][col][0];
-        nsamples++;
-      }
-      if (row > 0 && col + 1 < cols) {
-        acc += tuplerows[row - 1][col + 1][0] * route_half;
-        nsamples += route_half;
-      }
-      if (col > 0) {
-        acc += tuplerows[row][col - 1][0];
-        nsamples++;
-      }
-      if (col + 1 < cols) {
-        acc += tuplerows[row][col + 1][0];
-        nsamples++;
-      }
-      if (row + 1 < rows && col > 0) {
-        acc += tuplerows[row + 1][col - 1][0] * route_half;
-        nsamples += route_half;
-      }
-      if (row + 1 < rows) {
-        acc += tuplerows[row + 1][col][0];
-        nsamples++;
-      }
-      if (row + 1 < rows && col + 1 < cols) {
-        acc += tuplerows[row + 1][col + 1][0] * route_half;
-        nsamples += route_half;
-      }
-      double sample = tuplerows[row][col][0];
-      double y = (maxval + sample - acc / nsamples) * 0.5;
-      if (y <= 0) {
-        tuplerows2[row][col][0] = 0;
-      } else if (y >= maxval) {
-        tuplerows2[row][col][0] = maxval;
-      } else {
-        tuplerows2[row][col][0] = y;
-      }
-    }
-  }
-  black_and_white_to_unidots(tuplerows2, rows, cols, maxval, bytes_per_sample,
-                             threshold, inverse);
-}
-
-static void color_to_unidots(tuple **tuplerows, int rows, int cols,
-                             sample maxval, int bytes_per_sample, int mode,
-                             double threshold, int inverse) {
-  for (int row = 0; row < rows; row++) {
-    for (int col = 0; col < cols; col++) {
-      long red = tuplerows[row][col][0];
-      long green = tuplerows[row][col][1];
-      long blue = tuplerows[row][col][2];
-      tuplerows[row][col][0] = red * 0.299 + green * 0.587 + blue * 0.114 + 0.5;
-    }
-  }
-  if (mode == 0)
-    gray_to_unidots_by_floyd(tuplerows, rows, cols, maxval, bytes_per_sample,
-                             threshold, inverse);
-  else
-    gray_to_unidots_by_edge_detect(tuplerows, rows, cols, maxval,
-                                   bytes_per_sample, threshold, inverse);
-}
+/* Argument parsing */
+static ErrorCode parse_arguments(int argc, char **argv, ProcessingConfig *config, 
+                                const char **filename);
 
 int main(int argc, char **argv) {
-  setlocale(LC_ALL, "");
-  pm_proginit(&argc, (const char **)argv);
-  int opt = 0;
-  int mode = 0; // 0: floyd, 1: edge detect
-  int nonewline = 0;
-  double threshold = 0.5;
-  int inverse = 0;
-  char *p;
-  while ((opt = getopt(argc, argv, "fent:i")) != -1) {
-    switch (opt) {
-    case 'f':
-      mode = 0;
-      break;
-    case 'e':
-      mode = 1;
-      break;
-    case 'n':
-      nonewline = 1;
-      break;
-    case 't':
-      threshold = strtod(optarg, &p);
-      if (*p != '\0' || threshold < 0 || threshold > 1)
-        pm_error("threshold must be a number between 0 and 1");
-      break;
-    case 'i':
-      inverse = 1;
-      break;
-    default:
-      pm_usage("[-f|-e|-n|-t threshold|-i] [pbmfile]");
+    setlocale(LC_ALL, "");
+    pm_proginit(&argc, (const char **)argv);
+    
+    ProcessingConfig config;
+    const char *filename = NULL;
+    
+    init_default_config(&config);
+    
+    ErrorCode result = parse_arguments(argc, argv, &config, &filename);
+    if (result != SUCCESS) {
+        return EXIT_FAILURE;
     }
-  }
-  if (optind < argc - 1)
-    pm_usage("[-f|-e|-n|-t threshould|-i] [pbmfile]");
-  const char *filename = argv[optind];
-  if (filename == NULL)
-    filename = "/dev/stdin";
-  FILE *fp = pm_openr(filename);
-  if (fp == NULL)
-    pm_error("%s", filename);
-  struct pam inpam;
-  memset(&inpam, 0, sizeof(struct pam));
-  tuple **tuplerows = pnm_readpam(fp, &inpam, sizeof(struct pam));
-  int rows = inpam.height;
-  int cols = inpam.width;
-  sample maxval = inpam.maxval;
-  int bytes_per_sample = inpam.bytes_per_sample;
-  if (strcmp(inpam.tuple_type, PAM_PBM_TUPLETYPE) == 0) {
-    black_and_white_to_unidots(tuplerows, rows, cols, maxval, bytes_per_sample,
-                               threshold, inverse);
-  } else if (strcmp(inpam.tuple_type, PAM_PGM_TUPLETYPE) == 0) {
-    if (mode == 0)
-      gray_to_unidots_by_floyd(tuplerows, rows, cols, maxval, bytes_per_sample,
-                               threshold, inverse);
-    else
-      gray_to_unidots_by_edge_detect(tuplerows, rows, cols, maxval,
-                                     bytes_per_sample, threshold, inverse);
-  } else if (strcmp(inpam.tuple_type, PAM_PPM_TUPLETYPE) == 0) {
-    color_to_unidots(tuplerows, rows, cols, maxval, bytes_per_sample, mode,
-                     threshold, inverse);
-  } else {
-    pm_error("input must be PBM, PGM, or PPM");
-  }
-  pm_close(fp);
-  if (!nonewline)
-    putchar('\n');
-  exit(EXIT_SUCCESS);
+    
+    FILE *fp = safe_open_file(filename, "r");
+    if (fp == NULL) {
+        return EXIT_FAILURE;
+    }
+    
+    ImageContext ctx;
+    result = load_image_context(&ctx, fp);
+    if (result != SUCCESS) {
+        safe_close_file(&fp);
+        handle_error(result, "Failed to load image");
+        return EXIT_FAILURE;
+    }
+    
+    safe_close_file(&fp);
+    
+    /* Process image based on type */
+    if (strcmp(ctx.tuple_type, PAM_PBM_TUPLETYPE) == 0) {
+        process_pbm_image(&ctx, &config);
+    } else if (strcmp(ctx.tuple_type, PAM_PGM_TUPLETYPE) == 0) {
+        process_pgm_image(&ctx, &config);
+    } else if (strcmp(ctx.tuple_type, PAM_PPM_TUPLETYPE) == 0) {
+        process_ppm_image(&ctx, &config);
+    } else {
+        handle_error(ERROR_INVALID_FORMAT, "Input must be PBM, PGM, or PPM");
+        cleanup_image_context(&ctx);
+        return EXIT_FAILURE;
+    }
+    
+    output_braille_pattern(&ctx, &config);
+    
+    if (!config.no_newline) {
+        putchar('\n');
+    }
+    
+    cleanup_image_context(&ctx);
+    return EXIT_SUCCESS;
+}
+
+static void process_pbm_image(ImageContext *ctx, ProcessingConfig *config) {
+    /* PBM images are already binary, no additional processing needed */
+    (void)ctx;    /* Unused parameter */
+    (void)config; /* Unused parameter */
+}
+
+static void process_pgm_image(ImageContext *ctx, ProcessingConfig *config) {
+    if (config->mode == MODE_FLOYD_STEINBERG) {
+        floyd_steinberg_dither(ctx, config->threshold);
+    } else {
+        apply_edge_detection(ctx, config->threshold);
+    }
+}
+
+static void process_ppm_image(ImageContext *ctx, ProcessingConfig *config) {
+    /* Convert RGB to grayscale first */
+    convert_rgb_to_gray(ctx);
+    
+    /* Then apply the same processing as PGM */
+    process_pgm_image(ctx, config);
+}
+
+static ErrorCode parse_arguments(int argc, char **argv, ProcessingConfig *config, 
+                                const char **filename) {
+    int opt;
+    
+    while ((opt = getopt(argc, argv, "fent:ih")) != -1) {
+        switch (opt) {
+            case 'f':
+                config->mode = MODE_FLOYD_STEINBERG;
+                break;
+            case 'e':
+                config->mode = MODE_EDGE_DETECTION;
+                break;
+            case 'n':
+                config->no_newline = 1;
+                break;
+            case 't':
+                if (parse_threshold(optarg, &config->threshold) != SUCCESS) {
+                    handle_error(ERROR_INVALID_ARGUMENT, 
+                                "threshold must be a number between 0 and 1");
+                    return ERROR_INVALID_ARGUMENT;
+                }
+                break;
+            case 'i':
+                config->inverse = 1;
+                break;
+            case 'h':
+                print_usage(argv[0], stdout);
+                exit(EXIT_SUCCESS);
+            default:
+                print_usage(argv[0], stderr);
+                return ERROR_INVALID_ARGUMENT;
+        }
+    }
+    
+    if (optind < argc - 1) {
+        handle_error(ERROR_INVALID_ARGUMENT, "too many arguments");
+        print_usage(argv[0], stderr);
+        return ERROR_INVALID_ARGUMENT;
+    }
+    
+    *filename = (optind < argc) ? argv[optind] : NULL;
+    return SUCCESS;
 }
