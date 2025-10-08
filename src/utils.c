@@ -1,6 +1,8 @@
 #include "utils.h"
 #include <string.h>
 #include <errno.h>
+#include <unistd.h>
+#include <sys/types.h>
 
 /* Memory management functions */
 
@@ -210,5 +212,98 @@ void init_default_216_color_palette(void) {
                (c / 36) * 51, 
                (c / 6 % 6) * 51, 
                (c % 6) * 51);
+    }
+}
+
+/* Detect image format from filename extension */
+ImageFormat detect_image_format(const char *filename) {
+    if (!filename) return FORMAT_UNKNOWN;
+    
+    const char *ext = strrchr(filename, '.');
+    if (!ext) return FORMAT_UNKNOWN;
+    
+    ext++; // Skip the dot
+    
+    if (strcasecmp(ext, "pbm") == 0) return FORMAT_PBM;
+    if (strcasecmp(ext, "pgm") == 0) return FORMAT_PGM;
+    if (strcasecmp(ext, "ppm") == 0) return FORMAT_PPM;
+    if (strcasecmp(ext, "pam") == 0) return FORMAT_PAM;
+    if (strcasecmp(ext, "pnm") == 0) return FORMAT_PAM; // Generic NetPBM
+    
+    if (strcasecmp(ext, "jpg") == 0 || strcasecmp(ext, "jpeg") == 0) return FORMAT_JPEG;
+    if (strcasecmp(ext, "png") == 0) return FORMAT_PNG;
+    if (strcasecmp(ext, "gif") == 0) return FORMAT_GIF;
+    if (strcasecmp(ext, "bmp") == 0) return FORMAT_BMP;
+    if (strcasecmp(ext, "tiff") == 0 || strcasecmp(ext, "tif") == 0) return FORMAT_TIFF;
+    if (strcasecmp(ext, "webp") == 0) return FORMAT_WEBP;
+    
+    return FORMAT_UNKNOWN;
+}
+
+/* Convert external image format to PNM format */
+ErrorCode convert_to_pnm_format(const char *input_filename, ImageFormat format, 
+                                char **temp_filename) {
+    if (!input_filename || !temp_filename) {
+        return ERROR_INVALID_ARGUMENT;
+    }
+    
+    /* Create temporary filename */
+    *temp_filename = safe_malloc(256);
+    snprintf(*temp_filename, 256, "/tmp/pbmtounidots_temp_%d.ppm", getpid());
+    
+    char command[512];
+    
+    switch (format) {
+        case FORMAT_JPEG:
+            snprintf(command, sizeof(command), "djpeg '%s' > '%s'", 
+                    input_filename, *temp_filename);
+            break;
+            
+        case FORMAT_PNG:
+        case FORMAT_GIF:
+        case FORMAT_TIFF:
+        case FORMAT_WEBP:
+            snprintf(command, sizeof(command), "convert '%s' '%s'", 
+                    input_filename, *temp_filename);
+            break;
+            
+        case FORMAT_BMP:
+            snprintf(command, sizeof(command), "bmptoppm '%s' > '%s'", 
+                    input_filename, *temp_filename);
+            break;
+            
+        case FORMAT_PBM:
+        case FORMAT_PGM:
+        case FORMAT_PPM:
+        case FORMAT_PAM:
+            /* Already in NetPBM format, no conversion needed */
+            free(*temp_filename);
+            *temp_filename = NULL;
+            return SUCCESS;
+            
+        default:
+            free(*temp_filename);
+            *temp_filename = NULL;
+            return ERROR_INVALID_FORMAT;
+    }
+    
+    /* Execute conversion command */
+    int result = system(command);
+    if (result != 0) {
+        fprintf(stderr, "Image conversion failed: %s\n", command);
+        free(*temp_filename);
+        *temp_filename = NULL;
+        return ERROR_IO_FAILURE;
+    }
+    
+    return SUCCESS;
+}
+
+/* Clean up temporary file */
+void cleanup_temp_file(char **temp_filename) {
+    if (temp_filename && *temp_filename) {
+        unlink(*temp_filename);
+        free(*temp_filename);
+        *temp_filename = NULL;
     }
 }

@@ -39,4 +39,24 @@ void cleanup_image_context(ImageContext* ctx);
 void print_color_usage(FILE *fp, int argc, char *argv[], const char *tool_name);
 void init_default_216_color_palette(void);
 
+/* Image format detection and conversion */
+typedef enum {
+    FORMAT_UNKNOWN = 0,
+    FORMAT_PBM,
+    FORMAT_PGM, 
+    FORMAT_PPM,
+    FORMAT_PAM,
+    FORMAT_JPEG,
+    FORMAT_PNG,
+    FORMAT_GIF,
+    FORMAT_BMP,
+    FORMAT_TIFF,
+    FORMAT_WEBP
+} ImageFormat;
+
+ImageFormat detect_image_format(const char *filename);
+ErrorCode convert_to_pnm_format(const char *input_filename, ImageFormat format, 
+                                char **temp_filename);
+void cleanup_temp_file(char **temp_filename);
+
 #endif /* UTILS_H */

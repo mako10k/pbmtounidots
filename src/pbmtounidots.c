@@ -26,6 +26,7 @@ int main(int argc, char **argv) {
     
     ProcessingConfig config;
     const char *filename = NULL;
+    char *temp_filename = NULL;
     
     init_default_config(&config);
     
@@ -34,8 +35,36 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
     
-    FILE *fp = safe_open_file(filename, "r");
+    /* Detect image format and convert if necessary */
+    const char *input_file = filename;
+    if (filename && strcmp(filename, "-") != 0) {
+        ImageFormat format = detect_image_format(filename);
+        
+        if (format == FORMAT_UNKNOWN) {
+            fprintf(stderr, "Warning: Unknown image format, attempting to process as NetPBM\n");
+        } else if (format != FORMAT_PBM && format != FORMAT_PGM && 
+                  format != FORMAT_PPM && format != FORMAT_PAM) {
+            /* Convert external format to NetPBM */
+            fprintf(stderr, "Converting %s format to NetPBM...\n", 
+                   format == FORMAT_JPEG ? "JPEG" :
+                   format == FORMAT_PNG ? "PNG" :
+                   format == FORMAT_GIF ? "GIF" :
+                   format == FORMAT_BMP ? "BMP" :
+                   format == FORMAT_TIFF ? "TIFF" :
+                   format == FORMAT_WEBP ? "WebP" : "unknown");
+                   
+            result = convert_to_pnm_format(filename, format, &temp_filename);
+            if (result != SUCCESS) {
+                handle_error(result, "Image format conversion failed");
+                return EXIT_FAILURE;
+            }
+            input_file = temp_filename;
+        }
+    }
+    
+    FILE *fp = safe_open_file(input_file, "r");
     if (fp == NULL) {
+        cleanup_temp_file(&temp_filename);
         return EXIT_FAILURE;
     }
     
@@ -43,6 +72,7 @@ int main(int argc, char **argv) {
     result = load_image_context(&ctx, fp);
     if (result != SUCCESS) {
         safe_close_file(&fp);
+        cleanup_temp_file(&temp_filename);
         handle_error(result, "Failed to load image");
         return EXIT_FAILURE;
     }
@@ -59,6 +89,7 @@ int main(int argc, char **argv) {
     } else {
         handle_error(ERROR_INVALID_FORMAT, "Input must be PBM, PGM, or PPM");
         cleanup_image_context(&ctx);
+        cleanup_temp_file(&temp_filename);
         return EXIT_FAILURE;
     }
     
@@ -69,6 +100,7 @@ int main(int argc, char **argv) {
     }
     
     cleanup_image_context(&ctx);
+    cleanup_temp_file(&temp_filename);
     return EXIT_SUCCESS;
 }
 

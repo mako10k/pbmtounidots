@@ -10,11 +10,29 @@ pbmtounidots - render bitmap, grayscale, or color images using Unicode Braille P
 
 .SH DESCRIPTION
 .PP
-This command converts PBM (bitmap), PGM (grayscale), or PPM (color) images into text using Unicode Braille Patterns.
-PPM and PGM images are converted to grayscale and then processed using Floyd-Steinberg dithering for optimal Braille representation.
+This command converts various image formats into text using Unicode Braille Patterns.
+It supports NetPBM formats (PBM, PGM, PPM, PAM) natively, and can also process popular image formats 
+like JPEG, PNG, GIF, BMP, TIFF, and WebP through automatic format conversion.
+Color and grayscale images are processed using Floyd-Steinberg dithering for optimal Braille representation.
 If
 .I imagefile
 is omitted or '-', it reads from standard input.
+
+.PP
+Supported image formats:
+.br
+• NetPBM: PBM, PGM, PPM, PAM (native support)
+.br
+• JPEG: .jpg, .jpeg (via djpeg)
+.br
+• Popular formats: PNG, GIF, TIFF, WebP, BMP (via ImageMagick)
+
+.PP
+External format conversion requires appropriate tools to be installed:
+.br
+• JPEG support: libjpeg-turbo-progs package
+.br
+• Other formats: ImageMagick package
 
 .SH EXAMPLES
 .PP
@@ -32,6 +50,12 @@ The following examples demonstrate usage with different image formats:
 
   # Process from JPEG via conversion pipeline
   $ djpeg photo.jpg | pbmtounidots -
+
+  # Direct processing of various image formats
+  $ pbmtounidots photo.png
+  $ pbmtounidots animation.gif
+  $ pbmtounidots document.tiff
+  $ pbmtounidots image.webp
 
 .fi
 
